@@ -119,15 +119,13 @@ test('a clipboard completion after changing projects cannot write the prior scen
 })
 
 
-test('a new student chooses the question destination before seeing handoff actions', () => {
+test('the default opens the prepared question immediately without sending anything to AI', () => {
   const original = { ...project(), promptCoaching: undefined }
   const ui = harness(original)
   let tree = ui.render({ initialMethod: undefined })
-  assert.equal(nodes(tree).some(element => element.type === 'conversation'), false)
-  assert.equal(nodes(tree).some(element => element.type === 'button' && text(element).includes('장면과 코칭 요청 복사')), false)
-  find(tree, element => element.type === 'method-choices').props.onChoose('guide')
-  tree = ui.render({ initialMethod: undefined })
   assert.equal(nodes(tree).some(element => element.type === 'conversation'), true)
+  assert.equal(nodes(tree).some(element => element.type === 'button' && text(element).includes('장면과 코칭 요청 복사')), false)
+  assert.deepEqual(ui.copied, [])
   assert.deepEqual(ui.project(), original)
   find(tree, element => element.type === 'button' && text(element).includes('내 AI와 대화')).props.onClick()
   tree = ui.render({ initialMethod: undefined })

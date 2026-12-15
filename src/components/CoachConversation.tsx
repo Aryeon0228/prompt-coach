@@ -3,7 +3,7 @@ import {
   COACHING_ANSWER_LIMIT,
   createGuidedSession,
   getCoachingQuestions,
-  nextCoachingQuestion,
+  guidedStep,
   type CoachingField,
   type GuidedSession,
 } from '../lib/coach-conversation'
@@ -35,14 +35,16 @@ export function CoachConversation({ onPreview, onEdit, onHandoff }: {
   const brief = project?.freeform ?? createFreeBrief()
   const currentConditions = project ? coachingContext(project).brief : brief
   const source = project ? coachingSource(brief, project.references, project.locks, undefined, project.imagePrompt) : ''
-  const session = project?.promptCoaching?.session
   const sourceFits = source.length <= SOURCE_LIMIT
   const hasIdea = Boolean(brief.idea.trim())
+  // Show the first question on entry without writing an empty session to the project.
+  const session = project?.promptCoaching?.session ?? (hasIdea && sourceFits ? createGuidedSession(brief, source) : undefined)
   const stale = Boolean(session && (session.source !== source || session.mode !== brief.mode))
   const questions = getCoachingQuestions(brief)
   const historyQuestions = getCoachingQuestions({ ...brief, mode: session?.mode ?? brief.mode })
   const editingField = editing?.projectId === project?.id ? editing?.field : undefined
-  const nextQuestion = session ? nextCoachingQuestion(brief, session) : undefined
+  const step = session ? guidedStep(brief, session) : undefined
+  const nextQuestion = step?.question
   const question = editingField ? questions.find((item) => item.field === editingField) : nextQuestion
   const completed = Boolean(session && (session.completed || !nextQuestion) && !editingField)
   const answerText = question && session
@@ -81,9 +83,16 @@ export function CoachConversation({ onPreview, onEdit, onHandoff }: {
       const currentBrief = currentProject.freeform ?? createFreeBrief()
       const currentSource = coachingSource(currentBrief, currentProject.references, currentProject.locks, undefined, currentProject.imagePrompt)
       const currentCoaching = currentProject.promptCoaching ?? createPromptCoaching()
-      const currentSession = currentCoaching.session
-      if (currentSource !== source || currentSource.length > SOURCE_LIMIT || !currentSession) return currentProject
-      if (!allowStale && (currentSession.source !== currentSource || currentSession.mode !== currentBrief.mode)) return currentProject
+      if (!currentBrief.idea.trim() || currentSource !== source || currentSource.length > SOURCE_LIMIT) return currentProject
+      const saved = currentCoaching.session
+      if (!saved) {
+        if (project.promptCoaching?.session) return currentProject
+        return change({
+          ...currentProject,
+          promptCoaching: { ...currentCoaching, session: createGuidedSession(currentBrief, currentSource) },
+        })
+      }
+      if (!allowStale && (saved.source !== currentSource || saved.mode !== currentBrief.mode)) return currentProject
       return change(currentProject)
     })
   }
@@ -91,25 +100,6 @@ export function CoachConversation({ onPreview, onEdit, onHandoff }: {
     ...current,
     promptCoaching: { ...current.promptCoaching!, session: change(current.promptCoaching!.session!) },
   }))
-
-  const start = () => {
-    if (!hasIdea || !sourceFits) return
-    requestFocus()
-    updateProject((currentProject) => {
-      if (currentProject.id !== projectId || currentProject.promptCoaching?.session) return currentProject
-      const currentBrief = currentProject.freeform ?? createFreeBrief()
-      const currentSource = coachingSource(currentBrief, currentProject.references, currentProject.locks, undefined, currentProject.imagePrompt)
-      if (currentSource !== source) return currentProject
-      const next = createGuidedSession(currentBrief, currentSource)
-      return {
-        ...currentProject,
-        promptCoaching: {
-          ...(currentProject.promptCoaching ?? createPromptCoaching()),
-          session: { ...next, completed: !nextCoachingQuestion(currentBrief, next) },
-        },
-      }
-    })
-  }
 
   const saveDraft = (text: string) => {
     if (!question || !canContinue) return
@@ -120,24 +110,16 @@ export function CoachConversation({ onPreview, onEdit, onHandoff }: {
     }))
   }
 
-  const saveAnswer = (deferred = false) => {
-    if (!question || !canContinue || answerComposing.current || (!deferred && !answerText.trim())) return
-    const field = question.field
-    requestFocus()
-    updateCurrentProject(current => confirmGuidedAnswer(current, field, deferred))
-    setEditing(null)
-  }
-
-  const finish = () => {
+  const saveAnswer = (deferred = false, finishNow = false) => {
     if (!question || !canContinue || answerComposing.current) return
+    if (!deferred && !finishNow && !answerText.trim()) return
     const field = question.field
-    requestFocus()
-    updateCurrentProject((current) => {
-      // Read the latest draft inside the same update that completes the session.
-      // Other unfinished answers remain drafts until explicitly confirmed.
-      const session = current.promptCoaching!.session!
-      const text = session.drafts[field] ?? session.answers[field]?.text ?? ''
-      const confirmed = text.trim() ? confirmGuidedAnswer(current, field) : current
+    const finish = !editingField && (finishNow || step?.last)
+    if (!finish) requestFocus()
+    updateCurrentProject(current => {
+      // Confirm only the active draft, including the last character typed with an IME.
+      const confirmed = confirmGuidedAnswer(current, field, deferred)
+      if (!finish) return confirmed
       return {
         ...confirmed,
         promptCoaching: {
@@ -147,6 +129,7 @@ export function CoachConversation({ onPreview, onEdit, onHandoff }: {
       }
     })
     setEditing(null)
+    if (finish) onPreview()
   }
 
   const adoptSource = () => {
@@ -159,16 +142,13 @@ export function CoachConversation({ onPreview, onEdit, onHandoff }: {
 
   return (
     <section className="card stack coach-conversation" aria-labelledby={`${id}-title`}>
-      <header className="conversation-heading">
-        <div className="stack">
-          <span className="conversation-mode">AI 연결 전 · 준비된 질문</span>
-          <h2 id={`${id}-title`}>기본 질문으로 정리</h2>
-          <p className="muted">아직 비어 있는 조건을 한 번에 하나씩 살펴봐요. 확정한 답변은 장면 설정에 함께 저장돼요.</p>
-        </div>
-      </header>
-
+      <h2 id={`${id}-title`} className="sr-only">준비된 질문으로 장면 다듬기</h2>
       <details className="conversation-scene">
-        <summary>내 장면 보기 <span className="small muted">{MODE_LABELS[brief.mode]}</span></summary>
+        <summary>
+          <span className="scene-medium">{MODE_LABELS[brief.mode]}</span>
+          <span className="scene-snippet">{brief.idea.trim() || '장면 설정 보기'}</span>
+          <span className="sr-only">내 장면 보기</span>
+        </summary>
         <div className="stack">
           <p className="conversation-text">{brief.idea.trim() || '아직 장면을 적지 않았어요.'}</p>
           <div><button type="button" className="ghost" onClick={() => onEdit()}>현재 조건 확인 · 수정 →</button></div>
@@ -185,11 +165,7 @@ export function CoachConversation({ onPreview, onEdit, onHandoff }: {
 
       {!sourceFits && <p className="conversation-warning" role="status">장면과 참고 메모가 길어 질문 기록을 연결할 수 없어요. 장면 설정에서 필요한 조건만 남겨 주세요.</p>}
 
-      {!session && <div className="stack conversation-start">
-        <p className="muted">답변마다 왜 필요한 조건인지 함께 알아볼 수 있어요. 필요한 만큼만 답하고, 언제든 프롬프트를 확인하세요.</p>
-        <div><button type="button" disabled={!hasIdea || !sourceFits} onClick={start}>질문 시작하기</button></div>
-        {!hasIdea && <p className="small muted">먼저 만들고 싶은 장면을 한 문장 적어 주세요. <button type="button" className="ghost" onClick={() => onEdit()}>장면 적기 →</button></p>}
-      </div>}
+      {!hasIdea && <p className="small muted">먼저 만들고 싶은 장면을 한 문장 적어 주세요. <button type="button" className="ghost" onClick={() => onEdit()}>장면 적기 →</button></p>}
 
       {session && !stale && completed && <div className="stack conversation-complete">
         <h3 ref={completionHeading} tabIndex={-1}>여기까지 정리했어요</h3>
@@ -201,14 +177,17 @@ export function CoachConversation({ onPreview, onEdit, onHandoff }: {
       </div>}
 
       {session && !stale && !completed && question && <form className="stack conversation-question" onSubmit={(event) => { event.preventDefault(); if (!(event.nativeEvent as Event & { isComposing?: boolean })?.isComposing) saveAnswer() }}>
-        <div className="conversation-question-meta"><span>{editingField ? '작성 중인 답변 이어쓰기' : question.label}</span><span className="small muted">저장한 답변 {answeredCount}개 · 보류 {deferredCount}개</span></div>
+        <div className="conversation-question-meta">
+          <span>{editingField ? '답변 이어 쓰기' : step && `${step.label} ${step.number} / ${step.total}`}</span>
+          <span>{question.label}</span>
+        </div>
         <div className="question-copy">
-          <h3 className="question-title" ref={questionHeading} tabIndex={-1} id={`${id}-question`}><span aria-hidden="true">Q.</span> {question.question}</h3>
+          <h3 className="question-title" ref={questionHeading} tabIndex={-1} id={`${id}-question`}>{question.question}</h3>
           {editingField && currentConditions[editingField].trim() && <div className="note"><p className="small">이 항목에는 이미 조건이 있어요. 답변을 확정하면 아래 내용으로 바뀌고, 보류하면 현재 조건을 유지해요.</p><p className="small conversation-text">현재: {currentConditions[editingField]}</p><button type="button" className="ghost" onClick={() => onEdit(editingField)}>현재 조건 수정 →</button></div>}
-          <div className="conversation-why" id={`${id}-why`}><span>왜 필요할까요?</span><p>{question.why}</p></div>
+          <div className="conversation-why" id={`${id}-why`}><p>{question.why}</p></div>
         </div>
         <div className="question-response conversation-response">
-          <div className="conversation-response-heading"><label className="question-answer-label" htmlFor={`${id}-answer`}>내 답변</label><span className="small muted">직접 적거나 예시를 참고하세요</span></div>
+          <div className="conversation-response-heading"><label className="question-answer-label" htmlFor={`${id}-answer`}>내 답변</label><span className="small muted conversation-character-count">{answerText.length.toLocaleString()} / {COACHING_ANSWER_LIMIT.toLocaleString()}자</span></div>
           <details className="conversation-examples" key={question.field}>
             <summary>답변 예시 보기</summary>
             <p className="small muted">누르면 답변에 추가돼요. 내 장면에 맞게 고친 뒤 저장하세요.</p>
@@ -217,12 +196,16 @@ export function CoachConversation({ onPreview, onEdit, onHandoff }: {
               return <button key={example} type="button" className="conversation-example" disabled={!canContinue || combined.length > COACHING_ANSWER_LIMIT} aria-label={`예시 넣기: ${example}`} onClick={() => { saveDraft(combined); answerBox.current?.focus() }}><span>{example}</span><span aria-hidden="true">＋</span></button>
             })}</div>
           </details>
-          <div className="conversation-answer"><textarea ref={answerBox} id={`${id}-answer`} aria-describedby={`${id}-question ${id}-why ${id}-autosave`} value={answerText} maxLength={COACHING_ANSWER_LIMIT} disabled={!canContinue} rows={5} placeholder="내가 원하는 조건을 편하게 적어 주세요." onChange={(event) => saveDraft(event.target.value)} onCompositionStart={() => { answerComposing.current = true }} onCompositionEnd={(event) => { answerComposing.current = false; saveDraft(event.currentTarget.value) }} /></div>
-          <p className="conversation-character-count small muted">{answerText.length.toLocaleString()} / {COACHING_ANSWER_LIMIT.toLocaleString()}자</p>
-          <div className="conversation-answer-actions"><button type="submit" disabled={!canContinue || !answerText.trim()}>{editingField ? '답변 확정 · 조건에 반영' : '답변 저장 · 다음 질문'}</button><button type="button" className="secondary" disabled={!canContinue} onClick={() => saveAnswer(true)}>지금은 보류</button>{editingField && <button type="button" className="ghost" onClick={() => { requestFocus(); setEditing(null) }}>나중에 이어쓰기</button>}</div>
+          <div className="conversation-answer"><textarea ref={answerBox} id={`${id}-answer`} aria-describedby={`${id}-question ${id}-why ${id}-autosave`} value={answerText} maxLength={COACHING_ANSWER_LIMIT} disabled={!canContinue} rows={3} placeholder="짧게 답해도 괜찮아요." onChange={(event) => saveDraft(event.target.value)} onCompositionStart={() => { answerComposing.current = true }} onCompositionEnd={(event) => { answerComposing.current = false; saveDraft(event.currentTarget.value) }} /></div>
+          <div className="conversation-answer-actions">
+            <button type="submit" disabled={!canContinue || !answerText.trim()}>{editingField ? '답변 확정 · 조건에 반영' : step?.last ? '저장하고 프롬프트 보기' : '저장하고 다음 질문'}</button>
+            <button type="button" className="secondary" disabled={!canContinue} onClick={() => saveAnswer(true)}>{editingField ? '지금은 보류' : step?.last ? '건너뛰고 완성' : '건너뛰기'}</button>
+            {editingField
+              ? <button type="button" className="ghost" onClick={() => { requestFocus(); setEditing(null) }}>나중에 이어쓰기</button>
+              : !step?.last && <button type="button" className="ghost finish-early" disabled={!canContinue} onClick={() => saveAnswer(false, true)}>{answerText.trim() ? '저장하고 프롬프트 보기' : '지금 내용으로 완성'}</button>}
+          </div>
           {editingField && <p className="small muted">수정한 내용을 저장하기 전까지는 이전 답변이 유지돼요. 작성 중인 내용도 남아 있어요.</p>}
         </div>
-        {!editingField && <div className="conversation-finish"><span className="small muted">{answerText.trim() ? '지금 쓴 답변까지 프롬프트에 반영하고 마쳐요.' : '이 질문은 비워 두고, 지금까지 정한 조건으로 마쳐요.'}</span><button type="button" className="ghost" disabled={!canContinue} onClick={finish}>{answerText.trim() ? '답변 저장하고 마치기' : '답변 없이 마치기'}</button></div>}
       </form>}
 
       {history.length > 0 && <details className="conversation-history" open={stale || undefined}>
@@ -243,7 +226,7 @@ export function CoachConversation({ onPreview, onEdit, onHandoff }: {
         })}</ol>
       </details>}
 
-      <footer className="conversation-footer"><p className="small muted" id={`${id}-autosave`}>작성 중인 답변은 이 브라우저에 자동 보관돼요. ‘답변 저장’으로 확정한 내용만 프롬프트에 반영됩니다.</p>{!completed && <button type="button" className="ghost" onClick={onHandoff}>내 글을 읽고 질문하는 AI로 이어가기 →</button>}</footer>
+      <footer className="conversation-footer"><p className="small muted" id={`${id}-autosave`}>건너뛴 답변은 기록에만 남아요. 저장한 답변은 프롬프트에 들어가요.</p>{!completed && <button type="button" className="ghost" onClick={onHandoff}>내 글을 읽고 질문하는 AI로 이어가기 →</button>}</footer>
       <span className="sr-only" role="status" aria-live="polite">{session ? stale ? '장면이 바뀌었어요. 이전 답변을 확인해 주세요.' : completed ? `정리 완료. 저장한 답변 ${answeredCount}개, 보류 ${deferredCount}개.` : `저장한 답변 ${answeredCount}개, 보류 ${deferredCount}개.` : ''}</span>
     </section>
   )

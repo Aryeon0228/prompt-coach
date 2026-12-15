@@ -86,7 +86,7 @@ const pickSymptom = (tree: Element, id: string) => find(tree, n => n.props.s?.id
 const output = (tree: Element) => find(tree, n => n.type === 'prompt-output').props
 
 function startProblem(ui: ReturnType<typeof harness>, template = freeTemplate) {
-  button(ui.render(), '이미지 없이 시작하기').props.onClick()
+  button(ui.render(), '이미지 없이 수정').props.onClick()
   button(ui.render(), template.targets[0].ko).props.onClick()
   button(ui.render(), '문제 찾기').props.onClick()
 }
@@ -158,7 +158,7 @@ test('dictionary shortcut still collects a target and a saved request starts wit
   assert.equal(ui.project().iterations[0].referenceId, 'reference')
   assert.ok(ui.project().iterations[0].promptKo.includes('참고 이미지 1'))
   assert.equal(find(ui.render(), n => n.props.type === 'search').props.value, '')
-  button(ui.render(), '이미지 없이 시작하기').props.onClick()
+  button(ui.render(), '이미지 없이 수정').props.onClick()
   button(ui.render(), '직접 쓰기').props.onClick()
   assert.equal(find(ui.render(), n => n.props.type === 'text').props.value, '')
   assert.equal(button(ui.render(), '문제 찾기').props.disabled, true)

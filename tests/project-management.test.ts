@@ -165,6 +165,6 @@ test('history distinguishes requested changes from stored prompts even without a
 
 test('empty history offers a direct route to creating a revision request', () => {
   const ui = harness('History')
-  find(ui.render(), n => n.type === 'button' && text(n) === '수정 요청 만들기').props.onClick()
+  find(ui.render(), n => n.type === 'button' && text(n) === '수정 요청 작성').props.onClick()
   assert.equal(ui.creations(), 1)
 })

@@ -9,6 +9,7 @@ import './revision-layout.css'
 import './history-layout.css'
 import './settings-layout.css'
 import './interface-guidelines.css'
+import './first-session.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

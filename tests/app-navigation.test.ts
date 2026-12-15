@@ -88,7 +88,7 @@ test('leaving and reopening a project clears import and coaching-entry intents',
   ui.openProject('scene')
   assert.equal(child(ui.render(), 'FreePromptView').props.importRequestKey, undefined)
   child(ui.render(), 'FreePromptView').props.onRefine({ type: 'click' })
-  assert.equal(child(ui.render(), 'PromptCoaching').props.initialMethod, undefined, 'a click event must never become a method')
+  assert.equal(child(ui.render(), 'PromptCoaching').props.initialMethod, 'guide', 'continue from the result always opens the guided questions, never a click event')
 })
 
 test('exact condition focus survives normal rendering but does not replay on reopening', () => {

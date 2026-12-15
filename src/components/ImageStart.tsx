@@ -32,6 +32,7 @@ export function ImageStart({ entry, active, disabled, onBusyChange, onCreated }:
   const loadSequence = useRef(0)
   const submitting = useRef(false)
   const fileInput = useRef<HTMLInputElement>(null)
+  const extras = useRef<HTMLDetailsElement>(null)
 
   useEffect(() => {
     mounted.current = true
@@ -72,6 +73,7 @@ export function ImageStart({ entry, active, disabled, onBusyChange, onCreated }:
       try {
         if (!['https:', 'http:'].includes(new URL(source).protocol)) throw new Error('Invalid protocol')
       } catch {
+        if (extras.current) extras.current.open = true
         setError('이미지 출처는 https:// 또는 http://로 시작하는 링크로 적어 주세요.')
         return
       }
@@ -93,27 +95,32 @@ export function ImageStart({ entry, active, disabled, onBusyChange, onCreated }:
       onBusyChange(false)
     }
   }}>
-    <ImageChatGuide />
-    <div className="image-start-local-heading"><h3>웹에 보관하며 작업하기 <span className="small muted">선택</span></h3><p className="small muted">이미지와 원본 설명, 변경 조건을 이 브라우저에 따로 정리하고 싶다면 아래에서 시작하세요.</p></div>
-    <fieldset className="free-mode-fieldset" disabled={disabled} aria-describedby="image-start-mode-help">
-      <legend>이 이미지에서 어떤 결과물로 발전시킬까요?</legend>
-      <div className="free-mode-grid">{FREE_MODES.map(item => <button type="button" key={item.id} className={`choice big ${mode === item.id ? 'on' : ''}`} aria-pressed={mode === item.id} onClick={() => setMode(item.id)}><span>{item.label}</span><span className="hint">{item.hint}</span></button>)}</div>
-      <p className="small muted" id="image-start-mode-help">새 이미지를 만들려면 <strong>2D Image</strong>, 이미지를 참고해 웹 장면을 구현하려면 <strong>3D Web</strong>을 고르세요.</p>
-    </fieldset>
-
+    <details className="image-start-chat">
+      <summary>ChatGPT·Claude에서 이미지로 코칭받기</summary>
+      <ImageChatGuide />
+    </details>
+    <div className="image-start-local-heading"><h3>웹에서 직접 정리하기</h3><p className="small muted">원본 설명과 바꿀 부분을 직접 적어요. 파일은 이 브라우저에 보관돼요.</p></div>
     <div className="stack image-start-source">
-      <div><h3>참고 이미지</h3><p className="small muted">핀터레스트 등에서 찾은 이미지를 파일로 가져오세요.</p></div>
       <input ref={fileInput} type="file" accept="image/png,image/jpeg,image/webp" hidden disabled={disabled} aria-label="참고 이미지 파일" onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) void chooseImage(file) }} />
       {reference ? <div className="image-start-preview">
         <img src={reference.dataUrl} alt={`참고 이미지: ${reference.name}`} />
         <div className="image-start-preview-info"><strong>{reference.name}</strong><span className="small muted">이 이미지의 특징을 먼저 글로 정리해요.</span><div className="image-start-file-actions"><button type="button" className="secondary" disabled={disabled} onClick={() => fileInput.current?.click()}>이미지 바꾸기</button><button type="button" className="ghost" disabled={disabled} onClick={() => { loadSequence.current++; setReference(null); setLoading(false); setError('') }}>제거</button></div></div>
       </div> : <button type="button" className="image-start-upload" disabled={disabled} onClick={() => fileInput.current?.click()} aria-describedby="image-file-help"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="3" /><circle cx="8" cy="8" r="1.5" /><path d="m3 17 6-6 4 4 3-3 5 5" /></svg><strong>이미지 파일 선택</strong><span id="image-file-help">PNG · JPG · WebP, 최대 20MB</span></button>}
       {loading && <p className="small muted" role="status">이미지를 불러오는 중…</p>}
-      <label className="stack image-start-url"><span>이미지 출처 <span className="small muted">(선택)</span></span><input type="url" inputMode="url" value={sourceUrl} maxLength={IMAGE_PROMPT_LIMITS.sourceUrl} disabled={disabled} onChange={e => setSourceUrl(e.target.value)} placeholder="https://www.pinterest.com/pin/…" aria-describedby="image-source-help" /><span className="small muted" id="image-source-help">링크는 출처 기록용이에요. 이미지 파일도 함께 선택해 주세요.</span></label>
     </div>
+    <fieldset className="free-mode-fieldset" disabled={disabled}>
+      <legend>만들 결과물</legend>
+      <div className="free-mode-grid">{FREE_MODES.map(item => <button type="button" key={item.id} className={`choice big ${mode === item.id ? 'on' : ''}`} aria-pressed={mode === item.id} onClick={() => setMode(item.id)}><span>{item.label}</span><span className="hint">{item.hint}</span></button>)}</div>
+    </fieldset>
 
-    <label className="stack image-start-intent"><span>어떤 장면으로 바꾸고 싶나요? <span className="small muted">(선택)</span></span><textarea rows={3} value={intent} maxLength={10000} disabled={disabled} onChange={e => setIntent(e.target.value)} placeholder="예: 이 이미지의 구도를 살려, 밤에 빛나는 작은 도서관으로 만들고 싶어요." /></label>
+    <details className="image-start-extras" ref={extras}>
+      <summary>바꿀 부분과 이미지 출처 <span className="small muted">선택</span></summary>
+      <div className="stack">
+        <label className="stack image-start-intent"><span>어떤 장면으로 바꾸고 싶나요? <span className="small muted">(선택)</span></span><textarea rows={3} value={intent} maxLength={10000} disabled={disabled} onChange={e => setIntent(e.target.value)} placeholder="예: 이 이미지의 구도를 살려, 밤에 빛나는 작은 도서관으로 만들고 싶어요." /></label>
+        <label className="stack image-start-url"><span>이미지 출처 <span className="small muted">(선택)</span></span><input type="url" inputMode="url" onInvalid={() => { if (extras.current) extras.current.open = true }} value={sourceUrl} maxLength={IMAGE_PROMPT_LIMITS.sourceUrl} disabled={disabled} onChange={e => setSourceUrl(e.target.value)} placeholder="https://www.pinterest.com/pin/…" aria-describedby="image-source-help" /><span className="small muted" id="image-source-help">링크는 출처 기록용이에요. 이미지 파일도 함께 선택해 주세요.</span></label>
+      </div>
+    </details>
     {error && <p className="image-start-error" role="alert">{error}</p>}
-    <div className="image-start-next"><div><strong>다음: 웹에서 원본 설명과 변경 조건 정리</strong><p>AI가 만든 설명을 가져오거나 직접 적어 보관할 수 있어요.<br />AI에서 코칭만 진행하려면 위 안내대로 대화에서 시작하세요.</p></div><button type="submit" disabled={!entry || !mode || !reference || loading || disabled}>{disabled ? '만드는 중…' : !mode ? '결과물을 먼저 골라 주세요' : !reference ? '이미지를 먼저 골라 주세요' : '웹 프로젝트로 보관하기'} <span aria-hidden="true">→</span></button></div>
+    <div className="image-start-next"><p>다음 화면에서 원본 설명을 적거나 AI가 쓴 설명을 붙여 넣으세요.</p><button type="submit" disabled={!entry || !mode || !reference || loading || disabled}>{disabled ? '만드는 중…' : loading ? '이미지 불러오는 중…' : !reference ? '이미지를 먼저 골라 주세요' : !mode ? '결과물을 골라 주세요' : '원본 설명 적기'} <span aria-hidden="true">→</span></button></div>
   </form>
 }

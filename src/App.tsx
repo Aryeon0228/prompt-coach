@@ -23,8 +23,8 @@ const TABS: Array<{ id: Tab; label: string; description: string; group: string }
   { id: 'image', label: '이미지 → 프롬프트', description: '원본을 글로 읽고, 유지할 특징과 바꿀 부분을 정해요.', group: '장면 만들기' },
   { id: 'brief', label: '장면 설정', description: '원하는 장면의 조건을 하나씩 정해 보세요.', group: '장면 만들기' },
   { id: 'refs', label: '참고 이미지', description: '선택 사항 · 이미지에서 참고할 부분을 정해요.', group: '장면 만들기' },
-  { id: 'refine', label: '질문으로 구체화', description: '한 번에 하나씩 답하고, 그 조건이 필요한 이유를 알아보세요.', group: '장면 만들기' },
-  { id: 'prompt', label: '프롬프트', description: '정리된 장면 조건을 확인하고 제작을 시작하세요.', group: '장면 만들기' },
+  { id: 'refine', label: '질문으로 구체화', description: '이미 정한 내용은 건너뛰고, 언제든 프롬프트를 확인하세요.', group: '장면 만들기' },
+  { id: 'prompt', label: '프롬프트', description: '내용을 확인하고 제작 도구에 붙여 넣으세요.', group: '장면 만들기' },
   { id: 'coach', label: '수정 코치', description: '결과에서 아쉬운 부분을 짚고, 한 가지씩 수정 요청을 만드세요.', group: '결과 다듬기' },
   { id: 'history', label: '수정 기록', description: '저장한 수정 요청을 확인하고, 결과를 받은 뒤 평가를 남겨요.', group: '결과 다듬기' },
   { id: 'settings', label: '보관 · 설정', description: '프로젝트 이름을 바꾸거나 작업을 파일로 보관하세요.', group: '프로젝트' },
@@ -109,15 +109,12 @@ export function App() {
         </div>
       </header>
       <div className="lab-shell">
-        <div className="lab-heading">
-          <div>
-            <div className="eyebrow"><a href="https://studio-penumbra.com/#lab">LAB</a><span>/</span>프롬프트 만들기와 다듬기</div>
-            <div className="lab-title-line"><span className="lab-name">Prompt <b>Lab</b></span><span className="lab-subtitle">프롬프트 코치</span></div>
-          </div>
+        <div className={`lab-heading${project ? '' : ' start-heading'}`}>
+          <div className="lab-title-line"><span className="lab-name">Prompt <b>Coach</b></span></div>
           {project && <button className="secondary project-list-button" onClick={() => { clearNavigationIntents(); openProject(null) }}>← 프로젝트 목록</button>}
         </div>
         {project && template ? (
-          <div className="workspace">
+          <div className="workspace" data-view={activeTab}>
             <aside className="workspace-sidebar">
               <div className="project-context"><strong>{project.name}</strong><span className="small muted">{template.name}</span></div>
               <nav className="nav" aria-label="프로젝트 작업">
@@ -136,7 +133,7 @@ export function App() {
               {activeTab === 'image' && <ImagePrompt key={project.id} onPreview={() => navigate('prompt')} onRefine={() => refineScene('chatgpt')} onReferences={() => navigate('refs')} />}
               {activeTab === 'refs' && <References onReadImage={readReference} />}
               {isFree && activeTab === 'refine' && <PromptCoaching key={`${project.id}-${coachingEntry?.projectId === project.id ? coachingEntry.key : 0}`} initialMethod={coachingEntry?.projectId === project.id ? coachingEntry.method : undefined} onPreview={() => navigate('prompt')} onImport={importPrompt} onEdit={editScene} />}
-              {activeTab === 'prompt' && (isFree ? <FreePromptView key={project.id} importRequestKey={importRequest?.projectId === project.id ? importRequest.key : undefined} onEdit={() => editScene()} onRefine={() => refineScene()} onImage={() => navigate('image')} onRevise={() => navigate('coach')} /> : <PromptView onGoBrief={() => navigate('brief')} onRevise={() => navigate('coach')} />)}
+              {activeTab === 'prompt' && (isFree ? <FreePromptView key={project.id} importRequestKey={importRequest?.projectId === project.id ? importRequest.key : undefined} onEdit={() => editScene()} onRefine={() => refineScene('guide')} onImage={() => navigate('image')} onRevise={() => navigate('coach')} /> : <PromptView onGoBrief={() => navigate('brief')} onRevise={() => navigate('coach')} />)}
               <div hidden={tab !== 'coach'} key={`coach-${project.id}`}><Coach onSaved={() => navigate('history')} onImage={() => navigate('image')} /></div>
               {tab === 'history' && <History onCreate={() => navigate('coach')} />}
               {tab === 'settings' && <Settings />}

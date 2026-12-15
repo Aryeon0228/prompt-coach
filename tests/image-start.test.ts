@@ -89,7 +89,7 @@ async function settleImage(ui: ReturnType<typeof harness>, index = 0, value = 'd
   await new Promise<void>(resolve => setImmediate(resolve))
 }
 const submit = (ui: ReturnType<typeof harness>) => ui.render().props.onSubmit({ preventDefault() {} })
-const web = (ui: ReturnType<typeof harness>) => find(ui.render(), node => node.type === 'button' && text(node).startsWith('3D Web')).props.onClick()
+const web = (ui: ReturnType<typeof harness>) => find(ui.render(), node => node.type === 'button' && text(node).startsWith('3D 웹')).props.onClick()
 
 test('an image project starts atomically with its reference and an honest brief without invented observations', async () => {
   const ui = harness()
@@ -178,15 +178,22 @@ test('source links are attribution only and unsupported protocols do not create 
   await submit(ui)
   assert.equal(ui.created.length, 0)
   assert.match(text(ui.render()), /링크는 출처 기록용/)
-  assert.match(text(ui.render()), /AI에서 코칭만 진행하려면/)
+  assert.match(text(ui.render()), /ChatGPT·Claude에서 이미지로 코칭받기/)
 })
 
-test('connected-AI entry appears before the optional local project form', () => {
+test('connected image help remains available above the local form without obscuring file selection', () => {
   const tree = harness().render()
   const children = tree.props.children as Element[]
-  const guide = children.findIndex(node => node?.type === ImageChatGuideStub)
+  const guide = children.findIndex(node => node?.type === 'details' && nodes(node).some(item => item.type === ImageChatGuideStub))
   const mode = children.findIndex(node => node?.type === 'fieldset')
   assert.ok(guide >= 0 && mode > guide)
-  assert.match(text(tree), /웹에 보관하며 작업하기\s*선택/)
-  assert.match(text(tree), /AI에서 코칭만 진행하려면 위 안내대로 대화에서 시작/)
+  assert.notEqual(children[guide].props.open, true)
+  assert.match(text(tree), /원본 설명과 바꿀 부분을 직접 적어요/)
+  assert.match(text(tree), /파일은 이 브라우저에 보관/)
+  const upload = children.findIndex(node => nodes(node).some(item => item.type === 'input' && item.props.type === 'file'))
+  assert.ok(upload > guide && upload < mode)
+  const optional = find(tree, node => node.props.className === 'image-start-extras')
+  assert.notEqual(optional.props.open, true)
+  assert.ok(find(optional, n => n.type === 'input' && n.props.type === 'url'))
+  assert.ok(find(optional, n => n.type === 'textarea'))
 })

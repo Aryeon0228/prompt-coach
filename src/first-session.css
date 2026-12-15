@@ -1,0 +1,138 @@
+/* Keep the first scene, the current question and the result within easy reach. */
+body .lab-heading { padding: 20px 0; }
+.lab-heading .lab-title-line { margin: 0; }
+.start-heading, .start-content { max-width: 860px; margin: 0 auto; }
+body .start-stack, body .prompt-result-page { gap: 16px !important; }
+.free-start.card { padding: 28px 32px 12px; }
+.free-start .start-intro { gap: 6px; padding: 0; }
+.free-start .start-intro p { font-size: 15px; }
+.free-start .start-methods {
+  gap: 4px; padding: 4px; background: #101112; border-radius: 10px; margin: 4px 0 0;
+}
+.free-start .start-method {
+  align-items: center; justify-content: center; padding: 8px; gap: 9px;
+  background: transparent; border-color: transparent;
+}
+.free-start .start-method svg { width: 19px; height: 19px; }
+.free-start .start-method.on { color: white; background: #37383a; box-shadow: none; }
+.free-start .start-method:not(.on):hover, .coaching-methods button:not(.on):hover {
+  color: white; background: #252628;
+}
+.free-start .text-start { gap: 20px; }
+.scene-input-label { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-height: 44px; }
+.scene-input-label label, .free-start .free-mode-fieldset legend { font-size: 15px; font-weight: 500; }
+.scene-input-label .sample-insert { padding: 6px 8px; margin-right: -6px; color: #ddd; }
+.free-start .free-start-input textarea { display: block; min-height: 100px; background: #0e0f10; }
+.free-start .free-mode-fieldset legend { margin: 0 0 8px; }
+.text-start .free-mode-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.text-start .choice.big {
+  display: grid; grid-template-columns: 26px 1fr; align-items: center; gap: 1px 10px;
+  border: 1px solid #424346; padding: 12px 16px; border-radius: 9px; background: #151618;
+}
+.text-start .choice.big > svg { grid-row: 1 / span 2; color: var(--muted); }
+.text-start .choice.big > span { font-size: 15px; font-weight: 500; }
+.text-start .choice.big .hint { margin: 0; text-align: left; font-weight: 400; font-size: 13px; }
+.text-start .choice.big:hover { border-color: #828386; background: #242527; }
+.text-start .choice.big.on { background: #303133; border-color: white; }
+.text-start .choice.big.on > svg { color: white; }
+.text-start .choice.big.on::after { content: '✓'; position: absolute; right: 12px; top: 12px; }
+.text-start .free-start-action { gap: 12px; }
+.start-actions { display: flex; align-items: center; gap: 8px; }
+.start-actions button[type=submit] { min-width: 140px; }
+.start-actions button.ghost { order: -1; }
+.text-start .example-summary-copy { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.text-start .example-templates > summary { padding: 12px 0; }
+.text-start .example-templates[open] { padding-bottom: 14px; }
+.start-stack > .coach-connection { padding: 14px 24px; }
+.image-start-chat summary { min-height: 44px; }
+.image-start-chat[open] summary { margin-bottom: 10px; }
+.image-start .image-start-local-heading { padding-top: 14px; }
+.image-start .image-start-source { padding: 0; border-top: 0; }
+.image-start .image-start-upload { min-height: 128px; padding: 16px; }
+.image-start-extras > summary { min-height: 44px; }
+.image-start-extras[open] > summary { margin-bottom: 12px; }
+.image-start .image-start-next { padding-block: 14px; }
+.image-start .free-mode-grid .choice.big:not(.on):hover { background: #252628; border-color: #828386; }
+
+body .workspace:is([data-view=refine],[data-view=prompt]) .page-heading { margin-bottom: 14px; }
+.workspace[data-view=prompt] .page-heading p { display: none; }
+.coach-conversation .conversation-scene summary {
+  display: grid; grid-template-columns: auto minmax(0,1fr) 24px; gap: 12px; align-items: center;
+}
+.scene-snippet { color: var(--muted); text-overflow: ellipsis; white-space: nowrap; overflow: hidden; }
+.conversation-scene[open] .scene-snippet { visibility: hidden; }
+body .prompt-coaching { gap: 12px; }
+.prompt-coaching .coaching-methods { border-radius: 10px; width: fit-content; }
+.coaching-methods button { font-size: 14px; }
+.coach-conversation .conversation-scene { padding-top: 0; border-top: 0; }
+.coach-conversation.card { padding-top: 12px; }
+.conversation-question .conversation-question-meta { display: flex; font-size: 14px; }
+.conversation-question .question-copy { gap: 8px; }
+.conversation-question .conversation-why p { font-size: 14px; line-height: 1.6; }
+.conversation-question .conversation-response { border: 0; padding: 0; background: none; gap: 8px; }
+.conversation-response .conversation-response-heading { flex-direction: row; align-items: center; }
+.conversation-response .conversation-character-count { margin-top: 0; }
+.conversation-response .conversation-examples { padding: 0; border: 0; }
+.conversation-response .conversation-examples > summary { min-height: 44px; color: #dbdbdb; }
+.conversation-response .conversation-examples[open] { padding-bottom: 8px; }
+.conversation-response .conversation-answer textarea { min-height: 100px; line-height: 1.6; }
+.conversation-response .conversation-answer-actions { padding-top: 6px; }
+.conversation-response .finish-early { margin-left: auto; color: var(--ink); }
+.coach-conversation .conversation-footer { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 4px; padding: 10px 0 0; }
+.coach-conversation .conversation-footer button.ghost { margin: 0; }
+.prompt-result-page .prompt-document-options { border-top: 0; padding: 0; }
+.prompt-result-page .prompt-document-body { padding: 18px; }
+.prompt-result-page .prompt-document-heading { align-items: center; }
+.prompt-result-page .prompt-followup { justify-content: space-between; }
+.prompt-result-page .prompt-secondary { padding-block: 12px; }
+.prompt-result-page .prompt-document-body, .prompt-result-page .prompt-document { min-width: 0; }
+@media (max-width: 759px) {
+  body .lab-heading { padding: 12px 0; align-items: center; gap: 10px; }
+  .lab-heading .lab-name { font-size: 21px; }
+  .lab-heading .project-list-button { padding: 8px 10px; }
+  body .lab-shell { padding-inline: 14px; }
+  body .free-start.card { padding: 20px 16px 8px; gap: 10px; }
+  .free-start .start-intro h1 { font-size: 21px; }
+  .free-start .start-intro p { font-size: 14px; }
+  .free-start .text-start, .text-start #free-scene-form { gap: 12px; }
+  .text-start .free-mode-grid { gap: 6px; }
+  .text-start .choice.big { display: flex; flex-direction: column; justify-content: start; align-items: center; padding: 12px 3px; gap: 5px; }
+  .text-start .choice.big > svg { width: 20px; height: 20px; }
+  .text-start .choice.big > span { font-size: 14px; }
+  .text-start .choice.big .hint { font-size: 12px; text-align: center; text-wrap: balance; }
+  .text-start .choice.big.on::after { right: 7px; top: 6px; font-size: 12px; }
+  .text-start .free-start-action { display: grid; grid-template-columns: minmax(0,1fr); gap: 8px; }
+  .text-start .start-actions { display: grid; grid-template-columns: minmax(0,1fr); gap: 2px; }
+  .start-actions button.ghost { order: 0; }
+  .start-stack > .coach-connection { padding: 12px 16px; }
+  .text-start .example-summary-copy { gap: 2px 10px; }
+  .image-start .free-mode-grid { grid-template-columns: repeat(3,minmax(0,1fr)); gap: 6px; }
+  .image-start .free-mode-grid .choice.big { flex-direction: column; align-items: center; justify-content: start; gap: 6px; padding: 10px 3px; }
+  .image-start .free-mode-grid .choice.big .hint { text-align: center; font-size: 12px; text-wrap: balance; }
+  .image-start .image-start-next { gap: 10px; padding-block: 10px; }
+  .image-start .image-start-local-heading { padding-top: 0; }
+  .free-start .image-start { gap: 12px; }
+  .text-start .example-templates > summary { padding: 10px 0; }
+  .workspace:is([data-view=refine],[data-view=prompt]) .workspace-sidebar { margin-bottom: 14px; }
+  .workspace:is([data-view=refine],[data-view=prompt]) .project-context { display: none; }
+  .workspace:is([data-view=refine],[data-view=prompt]) .mobile-navigation { padding-top: 0; border: 0; }
+  .workspace:is([data-view=refine],[data-view=prompt]) .page-heading {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%);
+  }
+  .prompt-coaching .coaching-methods { display: grid; width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .coaching-methods button { padding: 8px 4px; }
+  .coach-conversation.card { padding: 8px 16px 14px; gap: 12px; }
+  .coach-conversation .conversation-question { gap: 10px; }
+  .conversation-response .conversation-answer-actions { grid-template-columns: minmax(0,1fr) auto; gap: 8px; }
+  .conversation-answer-actions button { padding: 8px 10px; }
+  .conversation-response .finish-early { grid-column: 1 / -1; }
+  .prompt-result-page .prompt-document-heading { align-items: stretch; gap: 10px; }
+  .prompt-result-page .prompt-document-body { padding: 14px; }
+  .prompt-result-page .prompt-document { padding: 16px; }
+}
+@media (max-width: 359px) {
+  .free-start .free-mode-grid .choice.big .hint { display: none; }
+  .free-start .start-method { padding-inline: 4px; gap: 5px; }
+  .free-start .start-method > span { font-size: 13px; }
+  .conversation-response .conversation-answer-actions { grid-template-columns: minmax(0,1fr); }
+}

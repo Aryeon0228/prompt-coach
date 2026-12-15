@@ -32,6 +32,7 @@ function harness(initial: Project) {
   let cursor = 0
   let refCursor = 0
   let updates = 0
+  let previews = 0
   let editField: conversation.CoachingField | undefined
   const exports: Record<string, (props: unknown) => Element> = {}
   const jsx = (type: string, props: Element['props']) => ({ type, props })
@@ -64,8 +65,9 @@ function harness(initial: Project) {
     project: () => project,
     replaceProject: (next: Project) => { project = next },
     updates: () => updates,
+    previews: () => previews,
     editField: () => editField,
-    render() { cursor = 0; refCursor = 0; return exports.CoachConversation({ onPreview() {}, onEdit(field?: conversation.CoachingField) { editField = field }, onHandoff() {} }) },
+    render() { cursor = 0; refCursor = 0; return exports.CoachConversation({ onPreview() { previews++ }, onEdit(field?: conversation.CoachingField) { editField = field }, onHandoff() {} }) },
   }
 }
 
@@ -143,12 +145,13 @@ test('finish confirms the active draft and completion atomically while preservin
   session.drafts.composition = '다른 질문에서 이어 쓸 시점'
   const ui = harness(original)
 
-  click(ui.render(), '답변 저장하고 마치기')
+  click(ui.render(), '저장하고 프롬프트 보기')
 
   const result = ui.project()
   const finished = result.promptCoaching!.session!
   assert.equal(ui.updates(), 1, 'answer and completion must be one project update')
   assert.equal(finished.completed, true)
+  assert.equal(ui.previews(), 1)
   assert.deepEqual(finished.answers.subject, { status: 'answered', text: session.drafts.subject })
   assert.deepEqual(finished.answers.purpose, session.answers.purpose)
   assert.deepEqual(finished.answers.style, session.answers.style)
@@ -168,9 +171,10 @@ test('finish without an answer explicitly leaves the empty question unconfirmed'
     original.promptCoaching!.session!.drafts.subject = draft
     const ui = harness(original)
     const tree = ui.render()
-    assert.equal(nodes(tree).some(node => node.type === 'button' && node.props.children === '답변 저장하고 마치기'), false)
-    click(tree, '답변 없이 마치기')
+    assert.equal(nodes(tree).some(node => node.type === 'button' && node.props.children === '저장하고 프롬프트 보기'), false)
+    click(tree, '지금 내용으로 완성')
     assert.equal(ui.updates(), 1)
+    assert.equal(ui.previews(), 1)
     assert.equal(ui.project().promptCoaching!.session!.completed, true)
     assert.deepEqual(ui.project().promptCoaching!.session!.answers, original.promptCoaching!.session!.answers)
     assert.deepEqual(ui.project().promptCoaching!.session!.drafts, original.promptCoaching!.session!.drafts)
@@ -185,7 +189,7 @@ test('finish uses the latest draft and rejects callbacks for a changed scene or 
   const tree = ui.render()
   const answer = nodes(tree).find(node => node.type === 'textarea')!
   answer.props.onChange({ target: { value: '최종 글자까지 남겨 주세요' } })
-  click(tree, '답변 저장하고 마치기')
+  click(tree, '저장하고 프롬프트 보기')
   assert.equal(ui.project().freeform!.subject, '최종 글자까지 남겨 주세요')
 
   for (const change of [
@@ -196,7 +200,7 @@ test('finish uses the latest draft and rejects callbacks for a changed scene or 
     const oldTree = guarded.render()
     const changed = change(structuredClone(original))
     guarded.replaceProject(changed)
-    click(oldTree, '답변 저장하고 마치기')
+    click(oldTree, '저장하고 프롬프트 보기')
     assert.deepEqual(guarded.project(), changed)
   }
 })
@@ -213,13 +217,55 @@ test('IME composition cannot submit or finish an incomplete Korean answer', () =
   const form = nodes(tree).find(node => node.type === 'form')!
   form.props.onSubmit({ preventDefault() {}, nativeEvent: { isComposing: true } })
   form.props.onSubmit({ preventDefault() {}, nativeEvent: {} })
-  click(tree, '답변 저장하고 마치기')
+  click(tree, '저장하고 프롬프트 보기')
   assert.equal(ui.project().promptCoaching!.session!.completed, false)
   assert.equal(ui.project().promptCoaching!.session!.answers.subject, undefined)
   assert.equal(ui.project().freeform!.subject, '')
+  assert.equal(ui.previews(), 0)
 
   nodes(tree).find(node => node.type === 'textarea')!.props.onCompositionEnd({ currentTarget: { value: '유리구 안의 작은 섬' } })
-  click(ui.render(), '답변 저장하고 마치기')
+  click(ui.render(), '저장하고 프롬프트 보기')
   assert.equal(ui.project().freeform!.subject, '유리구 안의 작은 섬')
   assert.equal(ui.project().promptCoaching!.session!.completed, true)
+})
+
+test('fresh scenes show a question immediately and go straight to the result after three steps', () => {
+  const rounds = { image: ['purpose', 'subject', 'composition'], web: ['purpose', 'composition', 'details'], video: ['subject', 'composition', 'details'] } as const
+  for (const mode of ['image','web','video'] as const) {
+    const initial = { ...fixture(), freeform: freePrompt.createFreeBrief('섬과 구름', mode), promptCoaching: undefined }
+    const ui = harness(initial)
+    assert.ok(nodes(ui.render()).some(node => node.type === 'textarea'))
+    assert.equal(ui.updates(), 0, 'viewing an empty question does not write data')
+    for (const [i, field] of rounds[mode].entries()) {
+      const question = conversation.getCoachingQuestions(initial.freeform).find(item => item.field === field)!
+      const tree = ui.render()
+      assert.ok(nodes(tree).some(node => node.type === 'h3' && node.props.children === question.question))
+      nodes(tree).find(node => node.type === 'textarea')!.props.onChange({ target: { value: '답변' + i } })
+      if (i === 1) click(ui.render(), '건너뛰기')
+      else nodes(ui.render()).find(node => node.type === 'form')!.props.onSubmit({ preventDefault() {} })
+      assert.equal(ui.previews(), i === 2 ? 1 : 0)
+      assert.equal(ui.project().freeform![field], i === 1 ? '' : '답변' + i)
+    }
+    const result = ui.project()
+    const session = result.promptCoaching!.session!
+    assert.equal(session.completed, true)
+    assert.ok(conversation.isGuidedSession(session))
+    assert.equal(session.drafts[rounds[mode][1]], '답변1')
+    assert.equal(conversation.guidedStep(result.freeform!, session)?.label, '추가 질문')
+    assert.equal(coachingContext.coachingContext(result).sessionStale, false)
+    assert.doesNotMatch(freePrompt.assembleFreePrompt(result.freeform!), /답변1/)
+  }
+})
+
+test('the first question can be skipped or finished without ever typing', () => {
+  const initial = { ...fixture(), promptCoaching: undefined }
+  const skip = harness(initial)
+  click(skip.render(), '건너뛰기')
+  assert.equal(skip.project().promptCoaching!.session!.answers.purpose!.status, 'deferred')
+  assert.equal(skip.previews(), 0)
+  const finish = harness(initial)
+  click(finish.render(), '지금 내용으로 완성')
+  assert.equal(finish.previews(), 1)
+  assert.equal(finish.project().promptCoaching!.session!.completed, true)
+  assert.deepEqual(finish.project().freeform, initial.freeform)
 })

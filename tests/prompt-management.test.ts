@@ -80,7 +80,7 @@ function harness(initial: Project) {
     if (Array.isArray(value)) return value.map(expand)
     if (!value || typeof value !== 'object' || !('props' in value)) return value
     if (typeof value.type === 'function') return render(value.type, value.props)
-    if (value.props.ref) value.props.ref.current = { focus() { focused.push(value.props.id ?? value.props.className) } }
+    if (value.props.ref) value.props.ref.current = { focus() { focused.push(value.props.id ?? value.props.className) }, setSelectionRange(start: number, end: number) { assert.equal(start + end, 0) } }
     return { ...value, props: { ...value.props, children: expand(value.props.children) } }
   }
   const render = (component: Component, props: any): Element => {
@@ -162,7 +162,7 @@ test('import and inline editing preserve the accepted prompt until explicit appl
   tree = ui.render()
   assert.equal(text(output(tree)), revised)
   assert.equal(editor(tree).props.open, false)
-  assert.equal(button(tree, '코칭으로 다듬은 내용').props['aria-pressed'], true)
+  assert.equal(button(tree, '편집한 내용').props['aria-pressed'], true)
   assert.equal(ui.project().promptCoaching!.accepted!.source, source)
   assert.equal(ui.project().promptCoaching!.notes, '  빛의 방향을 정한 이유\n둘째 줄  ')
   assert.deepEqual(ui.project().promptCoaching!.request, p.promptCoaching.request)
@@ -197,7 +197,7 @@ test('stale imported content requires current-source confirmation, reset by edit
   p.freeform!.idea = '비 오는 숲속의 작은 도서관'
   const ui = harness(p)
   let tree = ui.render()
-  button(tree, '가져온 프롬프트 확인·편집하기').props.onClick()
+  button(tree, '이전 편집본 확인하기').props.onClick()
   tree = ui.render()
   assert.equal(editor(tree).props.open, true)
   assert.equal(ui.navigations(), 0)
@@ -291,13 +291,14 @@ test('ready state follows the selected version and optional next work stays fold
   let tree = ui.render()
   const heading = (view: Element) => text(find(view, node => node.type === 'h2' && node.props.id === 'free-prompt-ready-title'))
   assert.equal(heading(tree), '프롬프트 준비 완료', 'Current original conditions can be used while the old imported version is preserved')
-  button(tree, '코칭으로 다듬은 내용').props.onClick()
+  button(tree, '편집한 내용').props.onClick()
   tree = ui.render()
   assert.equal(heading(tree), '현재 조건과 비교해 주세요')
   assert.equal(button(tree, '프롬프트 복사').props.disabled, true)
   const deeperWork = find(tree, node => node.type === 'details' && String(node.props.className).includes('prompt-review'))
   assert.notEqual(deeperWork.props.open, true)
-  assert.ok(nodes(deeperWork).includes(button(tree, '질문으로 더 다듬기')))
+  assert.ok(!nodes(deeperWork).includes(button(tree, '질문으로 더 다듬기')), 'resume is available without opening settings')
+  assert.ok(button(deeperWork, '장면 설정 보기'))
   const afterCreation = find(tree, node => node.type === 'details' && text(node).startsWith('결과를 받은 뒤'))
   assert.notEqual(afterCreation.props.open, true)
   assert.ok(nodes(afterCreation).includes(button(tree, '수정 코치 열기')))
@@ -321,7 +322,7 @@ test('image workflow output carries baseline, changes and preserved features, an
   assert.ok(ui.copied.at(-1)!.includes('바꿀 내용을 우선'))
   ui.update(p => ({ ...p, imagePrompt: { ...p.imagePrompt!, changes: '새벽의 분홍 정원으로' } }))
   tree = ui.render()
-  button(tree, '코칭으로 다듬은 내용').props.onClick()
+  button(tree, '편집한 내용').props.onClick()
   tree = ui.render()
   assert.equal(button(tree, '프롬프트 복사').props.disabled, true)
   assert.equal(ui.project().promptCoaching!.accepted!.text, 'AI가 다듬은 밤 정원')
@@ -341,4 +342,31 @@ test('an image project with a missing source or description offers recovery inst
     assert.equal(nodes(tree).some(node => node.type === 'button' && text(node) === '프롬프트 복사'), false)
     assert.equal(ui.project().imagePrompt!.preserve, '보관된 유지 조건')
   }
+})
+
+test('edit the generated text in place, keep the source, and copy exactly the applied version', async () => {
+  const p = project()
+  p.freeform!.idea = '노란 우산을 쓴 고양이'
+  p.freeform!.subject = '우산을 파란색으로 바꿔 주세요.'
+  const ui = harness(p)
+  let tree = ui.render()
+  const original = text(output(tree))
+  button(tree, '본문 편집').props.onClick()
+  tree = ui.render()
+  assert.equal(draft(tree).props.value, original)
+  assert.deepEqual(ui.project(), p, 'opening the local editor does not save an untouched draft')
+  const revised = '파란 우산을 쓴 고양이'
+  draft(tree).props.onChange({ target: { value: revised } })
+  tree = ui.render()
+  assert.equal(text(output(tree)), original)
+  apply(tree).props.onClick()
+  tree = ui.render()
+  assert.equal(text(output(tree)), revised)
+  await button(tree, '프롬프트 복사').props.onClick()
+  assert.deepEqual(ui.copied, [revised])
+  assert.deepEqual(ui.project().freeform, p.freeform)
+  button(ui.render(), '직접 작성한 내용').props.onClick()
+  assert.equal(text(output(ui.render())), original)
+  button(ui.render(), '편집본 열기').props.onClick()
+  assert.equal(draft(ui.render()).props.value, revised)
 })

@@ -23,7 +23,7 @@ export function ImageChatGuide() {
           <li><strong>“이 이미지로 프롬프트 코칭 시작해줘”</strong>라고 적고 이미지와 함께 보내세요.</li>
         </ol>
         <p>그 대화에서 원본 읽기 → 유지·변경 질문 → 프롬프트 완성으로 이어가면 됩니다. 선택지가 나오면 고르거나, 평소 쓰는 채팅 입력칸에 답하세요.</p>
-        <p className="image-chat-note">목록에 Prompt Coach가 없다면 위의 ‘AI 연결 방법 및 도움말’에서 ChatGPT 연결을 먼저 완료하세요. 연결 직후에는 플러그인 상세의 ‘채팅에서 사용해 보기’로도 시작할 수 있어요. 계정에 따라 메뉴 이름이나 위치는 다를 수 있습니다.</p>
+        <p className="image-chat-note">목록에 Prompt Coach가 없다면 시작 화면의 ‘AI 연결 방법 및 도움말’에서 ChatGPT 연결을 먼저 완료하세요. 연결 직후에는 플러그인 상세의 ‘채팅에서 사용해 보기’로도 시작할 수 있어요. 계정에 따라 메뉴 이름이나 위치는 다를 수 있습니다.</p>
       </div>
     </details>
     <details aria-label="Claude 이미지 코칭 메뉴 안내">

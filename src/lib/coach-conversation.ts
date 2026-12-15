@@ -32,8 +32,8 @@ const MODES: FreePromptMode[] = ['image', 'video', 'web']
 
 const QUESTIONS: Record<FreePromptMode, CoachingQuestion[]> = {
   image: [
-    { field: 'purpose', label: '목적과 보는 사람', question: '이 이미지는 누가, 어디에서 보게 되나요?', why: '쓰일 곳을 정하면 강조할 대상과 필요한 여백을 고르기 쉬워요.', examples: ['포트폴리오 첫 화면에서 작업의 분위기를 보여 주기', '제품 상세 페이지에서 형태와 재질을 보여 주기'] },
-    { field: 'subject', label: '주요 대상과 행동', question: '가장 먼저 보일 대상은 무엇이고, 어떤 상태인가요?', why: '대상의 수·특징·관계가 분명하면 장면의 중심이 흐려지지 않아요.', examples: ['고래 한 마리가 도서관 창밖을 지나간다', '유리병 하나가 젖은 돌 위에 놓여 있다'] },
+    { field: 'purpose', label: '목적과 보는 사람', question: '이 그림을 어디에 쓰고 싶나요?', why: '쓰일 곳을 정하면 강조할 대상과 필요한 여백을 고르기 쉬워요.', examples: ['제목을 위쪽에 넣을 포스터', '작은 화면에서도 눈에 띄는 썸네일'] },
+    { field: 'subject', label: '주요 대상과 행동', question: '가장 먼저 보일 대상은 무엇이고, 어떤 상태인가요?', why: '대상의 수·특징·관계가 분명하면 장면의 중심이 흐려지지 않아요.', examples: ['주인공의 표정이 가장 먼저 보이게', '배경은 흐리게 하고 주인공의 윤곽은 선명하게'] },
     { field: 'composition', label: '구도와 배치', question: '대상을 어느 위치와 시점으로 보여 주고 싶나요?', why: '배치와 시점은 시선이 먼저 닿는 곳과 공간감을 바꿔요.', examples: ['대상은 오른쪽, 왼쪽은 제목을 넣을 여백', '눈높이에서 대상을 가까이 보고 배경은 작게 담기'] },
     { field: 'style', label: '분위기와 표현', question: '원하는 분위기를 색·빛·재질로 설명하면 어떤 모습인가요?', why: '느낌에 눈으로 볼 단서를 붙이면 표현의 방향을 전달하기 쉬워요.', examples: ['차가운 청록빛과 반투명 유리로 조용한 느낌', '따뜻한 옆빛과 거친 종이 질감으로 손으로 만든 느낌'] },
     { field: 'details', label: '구체적인 조건', question: '이 이미지에서 꼭 보여야 하는 세부 요소가 있나요?', why: '작아도 중요한 특징을 적어 두면 중심 대상과 함께 챙길 수 있어요.', examples: ['창틀에 맺힌 물방울이 보이게', '세로 화면이고 간판에는 OPEN만 표시'] },
@@ -73,6 +73,32 @@ export function createGuidedSession(brief: FreePromptBrief, source: string): Gui
 export function nextCoachingQuestion(brief: FreePromptBrief, session: GuidedSession): CoachingQuestion | undefined {
   return getCoachingQuestions(brief).find(({ field }) => !brief[field].trim()
     && (session.mode !== brief.mode || !session.answers[field]))
+}
+
+// Split the existing questions into a short first pass and optional refinements.
+// Keep the stored answer keys and the order in exported coaching requests unchanged.
+const FIRST_ROUND: Record<FreePromptMode, CoachingField[]> = {
+  image: ['purpose', 'subject', 'composition'],
+  web: ['purpose', 'composition', 'details'],
+  video: ['subject', 'composition', 'details'],
+}
+
+export function guidedStep(brief: FreePromptBrief, session: GuidedSession) {
+  const first = FIRST_ROUND[brief.mode]
+  const available = getCoachingQuestions(brief).filter(({ field }) =>
+    !brief[field].trim() || session.answers[field])
+  for (const basic of [true, false]) {
+    const round = available.filter(({ field }) => first.includes(field) === basic)
+    const index = round.findIndex(({ field }) => !session.answers[field])
+    if (index < 0) continue
+    return {
+      question: round[index],
+      label: basic ? '기본 질문' : '추가 질문',
+      number: index + 1,
+      total: round.length,
+      last: !round.slice(index + 1).some(({ field }) => !session.answers[field]),
+    }
+  }
 }
 
 /** Read older answer layers until an explicit edit moves them into the scene conditions. */

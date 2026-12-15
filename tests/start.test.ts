@@ -34,7 +34,7 @@ function harness(initial: Project[] = []) {
   let confirmAnswer = true
   let deletion: (id: string) => Promise<void> = async () => {}
   let cursor = 0
-  let navigations = 0
+  const destinations: string[] = []
   const exports: Record<string, (props: unknown) => Element> = {}
   const jsx = (type: unknown, props: Element['props']) => ({ type, props })
   const confirm = (message: string) => { confirmations.push(message); return confirmAnswer }
@@ -73,10 +73,10 @@ function harness(initial: Project[] = []) {
   return {
     confirmations, deleted, created, toasts,
     projects: () => projects,
-    navigations: () => navigations,
+    navigations: () => destinations.length, destinations,
     confirmWith: (answer: boolean) => { confirmAnswer = answer },
     deleteWith: (action: (id: string) => Promise<void>) => { deletion = action },
-    render() { cursor = 0; return exports.Start({ onCreated() { navigations++ } }) },
+    render() { cursor = 0; return exports.Start({ onCreated(destination = 'brief') { destinations.push(destination) } }) },
   }
 }
 
@@ -105,19 +105,52 @@ function deleteButton(tree: Element, name: string): Element {
   return find(row, node => node.type === 'button' && /삭제/.test(String(node.props['aria-label'] ?? node.props.title ?? text(node))))
 }
 
-test('new visitors find collapsed AI connection help first, then scene input and projects', () => {
+test('new visitors start with the scene and find optional connection help and projects below it', () => {
   const tree = harness().render()
   const children = tree.props.children as Element[]
   const sceneIndex = children.findIndex(node => nodes(node).some(child => child.props.id === 'free-scene-form'))
   const projectsIndex = children.findIndex(node => node.props.className === 'card saved-projects')
   const setupIndex = children.findIndex(node => node.type === CoachConnectionStub)
-  assert.equal(setupIndex, 0)
-  assert.ok(setupIndex < sceneIndex && sceneIndex < projectsIndex)
+  assert.equal(sceneIndex, 0)
+  assert.ok(sceneIndex < setupIndex && setupIndex < projectsIndex)
   assert.equal(children[setupIndex].props.collapsed, true)
   assert.equal(children[setupIndex].props.setupOnly, true)
   assert.match(text(children[sceneIndex]), /별도 설치 없이/)
-  const firstStep = find(tree, node => node.type === 'ol' && node.props['aria-label'] === '사용 흐름').props.children[0]
-  assert.match(text(firstStep), /장면 입력/)
+  assert.equal(find(tree, n => n.type === 'button' && text(n).startsWith('첫 질문 보기')).props.disabled, true)
+  assert.equal(find(tree, n => n.type === 'button' && text(n).startsWith('바로 프롬프트 보기')).props.disabled, true)
+})
+
+test('examples fill an editable idea without submitting and follow the chosen output', async () => {
+  for (const [label,mode,sample] of [['', 'image', '고양이'], ['3D 웹', 'web', '소나기'], ['영상', 'video', '꽃봉오리']]) {
+    const ui = harness()
+    if (label) find(ui.render(), n => n.type === 'button' && text(n).startsWith(label)).props.onClick()
+    find(ui.render(), n => n.type === 'button' && text(n).includes('예시 넣기')).props.onClick()
+    const tree = ui.render()
+    assert.equal(ui.created.length, 0)
+    assert.ok(find(tree, n => n.type === 'textarea').props.value.includes(sample))
+    assert.equal(nodes(tree).some(n => n.type === 'button' && text(n).includes('예시 넣기')), false)
+    await find(tree, n => n.type === 'button' && text(n).startsWith('바로 프롬프트 보기')).props.onClick()
+    assert.equal((ui.created[0][2] as ReturnType<typeof createFreeBrief>).mode, mode)
+    assert.deepEqual(ui.destinations, ['prompt'])
+  }
+})
+
+test('an idea or output alone cannot create a project and rapid actions create only one', async () => {
+  const ui = harness()
+  const form = () => find(ui.render(), n => n.props.id === 'free-scene-form')
+  const submit = () => form().props.onSubmit({ preventDefault() {} })
+  const type = (value: string) => find(ui.render(), n => n.type === 'textarea').props.onChange({target:{value}})
+  type('달빛 속 작은 섬')
+  await submit()
+  type('   ')
+  find(ui.render(), n => n.type === 'button' && text(n).startsWith('영상')).props.onClick()
+  await submit()
+  assert.equal(ui.created.length, 0)
+  type('달빛 속 작은 섬')
+  const quick = find(ui.render(), n => n.type === 'button' && text(n).includes('바로 프롬프트 보기'))
+  await Promise.all([submit(), quick.props.onClick()])
+  assert.equal(ui.created.length, 1)
+  assert.deepEqual(ui.destinations, ['refine'])
 })
 
 test('example choices are subordinate to the scene form without nesting forms or losing the free draft', async () => {
@@ -125,7 +158,7 @@ test('example choices are subordinate to the scene form without nesting forms or
   let tree = ui.render()
   const idea = '  유리구 안의 작은 도서관\n책장 사이를 탐색하는 장면  '
   find(tree, node => node.type === 'textarea').props.onChange({ target: { value: idea } })
-  find(tree, node => node.type === 'button' && text(node.props.children).startsWith('3D Web')).props.onClick()
+  find(tree, node => node.type === 'button' && text(node.props.children).startsWith('3D 웹')).props.onClick()
   tree = ui.render()
   const example = find(tree, node => node.type === 'button' && text(node).includes('미니어처 섬'))
   assert.equal(example.props.type, 'button')
@@ -137,7 +170,7 @@ test('example choices are subordinate to the scene form without nesting forms or
   assert.equal(forms.length, 2)
   for (const form of forms) assert.equal(nodes(form.props.children).filter(node => node.type === 'form').length, 0, 'No form contains another form')
   const freeForm = find(tree, node => node.type === 'form' && node.props.id === 'free-scene-form')
-  const submit = find(tree, node => node.type === 'button' && text(node).includes('내 장면으로 시작하기'))
+  const submit = find(tree, node => node.type === 'button' && text(node).includes('첫 질문 보기'))
   assert.equal(submit.props.form, freeForm.props.id)
   assert.equal(submit.props.disabled, false)
   await freeForm.props.onSubmit({ preventDefault() {} })
@@ -146,13 +179,14 @@ test('example choices are subordinate to the scene form without nesting forms or
   assert.equal((ui.created[0][2] as ReturnType<typeof createFreeBrief>).idea, idea)
   assert.equal((ui.created[0][2] as ReturnType<typeof createFreeBrief>).mode, 'web')
   assert.equal(ui.navigations(), 1)
+  assert.deepEqual(ui.destinations, ['refine'])
 })
 
 test('switching image and text entry preserves the text draft and keeps the image entry mounted', () => {
   const ui = harness()
   let tree = ui.render()
   find(tree, node => node.type === 'textarea').props.onChange({ target: { value: '정리 중인 도서관 장면' } })
-  find(tree, node => node.type === 'button' && text(node).startsWith('3D Web')).props.onClick()
+  find(tree, node => node.type === 'button' && text(node).startsWith('3D 웹')).props.onClick()
   find(tree, node => node.type === 'button' && text(node).startsWith('이미지로 시작')).props.onClick()
   tree = ui.render()
   assert.equal(find(tree, node => node.type === ImageStartStub).props.active, true)
@@ -161,7 +195,7 @@ test('switching image and text entry preserves the text draft and keeps the imag
   tree = ui.render()
   assert.equal(find(tree, node => node.type === ImageStartStub).props.active, false)
   assert.equal(find(tree, node => node.type === 'textarea').props.value, '정리 중인 도서관 장면')
-  assert.equal(find(tree, node => node.type === 'button' && text(node).startsWith('3D Web')).props['aria-pressed'], true)
+  assert.equal(find(tree, node => node.type === 'button' && text(node).startsWith('3D 웹')).props['aria-pressed'], true)
   assert.equal(ui.created.length, 0)
 })
 
