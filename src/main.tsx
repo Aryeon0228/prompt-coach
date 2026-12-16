@@ -10,6 +10,7 @@ import './history-layout.css'
 import './settings-layout.css'
 import './interface-guidelines.css'
 import './first-session.css'
+import './typography.css'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

@@ -1,0 +1,85 @@
+/* Reading scale shared by the start page, the workspace and the template flow.
+   Only the two heading sizes change on narrow screens. */
+:root {
+  --text-title: 1.625rem;
+  --text-section: 1.25rem;
+  --text-item: 1rem;
+  --text-body: .9375rem;
+  --text-ui: .875rem;
+}
+
+@media (max-width: 759px) {
+  :root {
+    --text-title: 1.375rem;
+    --text-section: 1.125rem;
+  }
+}
+
+/* The current task leads. Keep the product name in the header quieter. */
+.lab-name { color: var(--muted); }
+.lab-name b { color: var(--ink); }
+h1, h2, h3, h4 { text-wrap: balance; }
+h1 { font-size: var(--text-title); letter-spacing: -.02em; }
+h2, .free-group-toggle strong, .start-stack .coach-connection-heading,
+.conversation-question .question-title, .conversation-complete h3 {
+  font-size: var(--text-section);
+  font-weight: 500;
+  line-height: 1.45;
+  letter-spacing: -.015em;
+}
+
+/* Field labels and subheadings sit below their enclosing section. */
+h3, legend, .question-title, .question-answer-label, .scene-input-label label,
+.image-field-title, .image-start-intent > span:first-child, .image-start-url > span:first-child,
+.coaching-draft-label > span, .coaching-choice strong, .coach-connection-heading,
+.project-row .name, .template-title, .example-summary-title, .image-start-upload strong,
+.coach-connection-address > label, .coach-connection-address-label, .project-create label > span,
+.prompt-secondary-copy, .history-disclosure-copy, .coaching-optional > summary {
+  font-size: var(--text-item);
+  font-weight: 500;
+  line-height: 1.5;
+}
+
+/* Full-size editable text and the prompt the user will copy. */
+input:is([type=text], [type=search], [type=url]), textarea, select, .mono {
+  font-size: var(--text-item);
+}
+
+/* Group labels and hints remain distinct from selectable items. */
+button, summary, .portfolio-link, .coach-connection-link, .image-chat-links a,
+.image-download, .image-ai-links a, .skip-link { font-size: var(--text-ui); }
+.nav button, .project-context strong, .start-method, .free-mode-grid .choice,
+.conversation-example, .conversation-why p, .field-example p, .image-chat-provider-heading strong,
+.coach-connection-steps strong, .coach-connection-menu-guide dt, .image-start-preview-info strong {
+  font-size: var(--text-body);
+}
+.nav button.active, .free-mode-grid .choice > span:not(.hint), .scene-medium,
+.coaching-methods button.on, .tabs button.on, .segmented button.on { font-weight: 500; }
+
+.small, small, .hint, .pill, .note, .toast, .steps li, .nav-group-label, .nav-optional,
+.project-create label .muted, .reference-upload-status, .prompt-action-status,
+.local-note, .local-storage-note, .brief-group-preview, .brief-group-status, .free-group-count,
+.example-summary-hint, .question-help, .answer-instruction, .conversation-question-meta,
+.image-start-upload > span, .image-start-next p, .image-start-error, .ref-field,
+.reference-order-note, .coach-connection-steps p, .coach-connection-menu-guide dd,
+.prompt-source-label, .prompt-language-note, .prompt-output-help, .prompt-use-note,
+.settings-help, .settings-storage-help, .settings-file-info p, .history-record-date,
+.history-record-title > span, .history-category, .history-help, .history-before figcaption,
+.history-change-facts dt, .history-rating-value, .revision-record-save p {
+  font-size: var(--text-ui);
+}
+.hint, .pill, .small.muted, .project-create label .muted, .image-start-upload > span { font-weight: 400; }
+.free-group-count, .conversation-character-count, .conversation-question-meta {
+  font-variant-numeric: tabular-nums;
+}
+.start-intro p, .page-heading p, .question-help, .conversation-why p,
+.prompt-output-help, .image-start-next p, .settings-section-heading p {
+  text-wrap: pretty;
+}
+
+@media (max-width: 759px) {
+  /* The mobile work menu replaces the page heading for these two screens. */
+  .workspace[data-view=refine] :is(.conversation-question .question-title, .conversation-complete h3),
+  .workspace[data-view=prompt] .prompt-document-heading h2 { font-size: 1.25rem; }
+  .start-intro p, .conversation-why p { text-wrap: balance; }
+}
