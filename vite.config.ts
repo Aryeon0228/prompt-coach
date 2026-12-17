@@ -11,8 +11,8 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'templates/*.json'],
       manifest: {
-        name: '프롬프트 코치',
-        short_name: '프롬프트 코치',
+        name: '프롬프트 랩',
+        short_name: '프롬프트 랩',
         description: '원하는 장면을 구체화하고, 결과를 보며 프롬프트를 다듬는 인터랙티브 도구',
         lang: 'ko',
         display: 'standalone',

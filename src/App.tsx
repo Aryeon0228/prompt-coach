@@ -110,7 +110,7 @@ export function App() {
       </header>
       <div className="lab-shell">
         <div className={`lab-heading${project ? '' : ' start-heading'}`}>
-          <div className="lab-title-line"><span className="lab-name">Prompt <b>Coach</b></span></div>
+          <div className="lab-title-line"><span className="lab-name">Prompt <b>Lab</b></span></div>
           {project && <button className="secondary project-list-button" onClick={() => { clearNavigationIntents(); openProject(null) }}>← 프로젝트 목록</button>}
         </div>
         {project && template ? (

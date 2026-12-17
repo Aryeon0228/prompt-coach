@@ -194,7 +194,7 @@ test('setup prioritizes chat coaching while UI compatibility is unresolved and k
     '사용자가 따로 규칙 검토 등을 명시적으로 요청하면',
     '홈페이지에 저장한 프로젝트는 자동으로 가져오거나 덮어쓰지',
     'AI 서비스 안에 열리는 화면',
-    '외부 프롬프트 코치 홈페이지 안의 직접 AI 대화는 승인 후 연동을 준비',
+    '외부 프롬프트 랩 홈페이지 안의 직접 AI 대화는 승인 후 연동을 준비',
     '완성본을 웹에 보관하는 것은 선택',
   ]) assert.ok(text.includes(instruction), instruction)
   assert.equal(text.includes('https://studio-penumbra.com/prompt-coach/#scene'), false)
